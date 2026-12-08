@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STRING MANAGER // 弦交換管理ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        gear: {
+                            bg: '#F8FAFC',
+                            surface: '#FFFFFF',
+                            surfaceHover: '#F1F5F9',
+                            border: '#E2E8F0',
+                            accent: '#2563EB',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F8FAFC;
+            color: #0F172A;
+            font-feature-settings: "palt";
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* カスタムスクロールバー（ライトテーマ用） */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        /* トーストアニメーション */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- ヘッダーナビゲーション -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- ブランドロゴ & タイトル -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+                            <!-- ギターヘッド風アイコン -->
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg font-bold tracking-tight text-slate-900">STRING MANAGER</h1>
+                                <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">GEAR LOG</span>
+                            </div>
+                            <p class="text-xs text-slate-500">所有ギター・ベース 弦交換コンディション管理</p>
+                        </div>
+                    </div>
+
+                    <!-- モバイル用追加ボタン -->
+                    <button onclick="openAddModal()" class="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        追加
+                    </button>
+                </div>
+
+                <!-- ステータスサマリー & アクション -->
+                <div class="flex flex-wrap items-center justify-between md:justify-end gap-3">
+                    <!-- サマリーバッジ -->
+                    <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
+                        <span class="text-slate-500">登録機材:</span>
+                        <span id="stat-total" class="font-mono font-bold text-slate-900">0</span>
+                        <span class="text-slate-300">|</span>
+                        <span class="text-slate-500">要交換:</span>
+                        <span id="stat-overdue" class="font-mono font-bold text-rose-600">0</span>
+                    </div>
+
+                    <!-- PC用機材追加ボタン -->
+                    <button onclick="openAddModal()" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold transition shadow-sm cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        機材を追加
+                    </button>
+
+                    <!-- データ管理メニュー（JSONエクスポート/インポート/リセット） -->
+                    <div class="relative" id="data-menu-container">
+                        <button onclick="toggleDataMenu()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition shadow-2xs cursor-pointer" title="データのバックアップ・復元">
+                            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+                            <span class="hidden sm:inline">データ管理</span>
+                        </button>
+                        <div id="data-menu" class="hidden absolute right-0 mt-2 w-52 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 z-40 text-xs">
+                            <button onclick="exportJSON()" class="w-full text-left px-4 py-2.5 text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                JSONバックアップ保存
+                            </button>
+                            <label class="w-full text-left px-4 py-2.5 text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                JSONから復元
+                                <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                            </label>
+                            <div class="border-t border-slate-100 my-1"></div>
+                            <button onclick="confirmResetData()" class="w-full text-left px-4 py-2.5 text-rose-600 hover:bg-rose-50 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                スプレッドシート初期値に戻す
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- コントロールバー（ソート＆基準日設定） -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs w-fit">
+                <button onclick="setSort('ratio')" id="sort-ratio" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">
+                    交換優先度順
+                </button>
+                <button onclick="setSort('days')" id="sort-days" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">
+                    経過日数が長い順
+                </button>
+                <button onclick="setSort('id')" id="sort-id" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">
+                    ID順
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs text-slate-600">
+                <span>基準日:</span>
+                <input type="date" id="reference-date" onchange="updateReferenceDate(this.value)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-800 font-mono text-xs shadow-2xs focus:outline-none focus:border-blue-500">
+                <button onclick="setTodayAsReference()" class="text-blue-600 hover:text-blue-700 font-medium underline underline-offset-2 ml-1 cursor-pointer">今日にする</button>
+            </div>
+        </div>
+
+        <!-- 機材カードグリッド -->
+        <div id="instruments-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- JavaScriptでカードを生成 -->
+        </div>
+    </main>
+
+    <!-- 弦交換確認モーダル -->
+    <div id="restring-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h3 class="text-base font-bold text-slate-900">弦交換の記録</h3>
+                </div>
+                <button onclick="closeRestringModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <p id="restring-guitar-name" class="text-sm text-slate-700 mb-4 font-semibold"></p>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">交換日</label>
+                    <input type="date" id="restring-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">新しく張った弦の銘柄・ゲージ</label>
+                    <input type="text" id="restring-string" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder="例: Fender Super 250's NPS 10-46">
+                    <p class="text-[11px] text-slate-400 mt-1">※同じ弦を張った場合はそのまま確定を押してください</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">今回の弦のメモ・第一印象（任意）</label>
+                    <input type="text" id="restring-note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder="例: 張りたてはブライト、1日置いて馴染ませる">
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button onclick="closeRestringModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">
+                    キャンセル
+                </button>
+                <button onclick="confirmRestring()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    交換を記録する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新規機材追加モーダル -->
+    <div id="add-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-slate-900">新しい機材を登録</h3>
+                <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">愛称（ニックネーム）*</label>
+                        <input type="text" id="add-nickname" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder='例: ヒスラト'>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">メーカー・モデル名 *</label>
+                        <input type="text" id="add-model" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder="例: Fender Stratocaster">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">最終弦交換日</label>
+                        <input type="date" id="add-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">交換目安スパン（日）</label>
+                        <input type="number" id="add-lifespan" value="90" min="7" max="1000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">現在張っている弦の銘柄・ゲージ</label>
+                    <input type="text" id="add-string" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder="例: Elixir Nanoweb 10-46">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">購入経緯・改造点・メモ</label>
+                    <textarea id="add-notes" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" placeholder="改造点や入手経緯などを自由に記入"></textarea>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">
+                    キャンセル
+                </button>
+                <button onclick="addNewInstrument()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer">
+                    登録する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- カスタム確認ダイアログ -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-2">確認</h3>
+            <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed mb-6"></p>
+            <div class="flex items-center justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">キャンセル</button>
+                <button id="confirm-exec-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知エリア -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // スプレッドシートのスクリーンショットから抽出した初期データ
+        const DEFAULT_REFERENCE_DATE = '2026-12-08';
+
+        const INITIAL_INSTRUMENTS = [
+            {
+                id: 1,
+                nickname: 'ヒスラト',
+                model: 'History HSE/Advanced-SSH',
+                lastChanged: '2026-10-16',
+                targetLifespan: 90,
+                currentString: "Fender Super 250's NPS 10-46",
+                impression: '普通',
+                intonation: '◎ ちゃんと合う',
+                acquisition: '島村楽器店頭でギブソンSGを売ったその場で、試奏して即決\n改造点はESPアーミングアジャスター追加のみ',
+                history: []
+            },
+            {
+                id: 2,
+                nickname: 'エドSG',
+                model: 'Edwards E-SG-90LT2',
+                lastChanged: '2026-08-01',
+                targetLifespan: 90,
+                currentString: "Fender Super 150's Pure Nickel 10-46",
+                impression: '一日おいたほうがいい音する',
+                intonation: '◎ ちゃんと合う',
+                acquisition: 'どうしても61年SGのホーン形状を忠実に再現してるSGが欲しくなりデジマで購入\nペグ以外無改造',
+                history: []
+            },
+            {
+                id: 3,
+                nickname: 'バスカス',
+                model: "Busker's BLC-500",
+                lastChanged: '2026-10-06',
+                targetLifespan: 90,
+                currentString: "Fender Super 250's NPS 10-46",
+                impression: '初日は変な音だし12F近辺がバズる\n一日置いてから評価したい',
+                intonation: '◎ ちゃんと合う',
+                acquisition: 'ヤマハのクラギ3万を買おうと思ったら、運悪くアコギの試奏が入っており、レスポールの試奏でもするか〜と、Gibson、エピフォン、バスカーズを試奏したところ、バスカーズがこの値段でGibson並み...',
+                history: []
+            },
+            {
+                id: 4,
+                nickname: 'フェル RFB-65',
+                model: 'Fernandes RFB-65 (Bass)',
+                lastChanged: '2026-02-07',
+                targetLifespan: 365,
+                currentString: 'Aria Pro II AGS-600M 45-105\nミディアムスケール',
+                impression: 'いい音',
+                intonation: '◎ ちゃんと合う',
+                acquisition: 'ハードオフで衝動買い\n前オーナーがEMG-P/Jに換装済\nビジュアルロックな音',
+                history: []
+            }
+        ];
+
+        const STORAGE_KEY = 'guitar_string_manager_v1';
+        let appState = {
+            instruments: [],
+            referenceDate: DEFAULT_REFERENCE_DATE,
+            sortBy: 'ratio', // 'ratio' | 'days' | 'id'
+            expandedIds: []
+        };
+
+        let activeRestringId = null;
+
+        // 初期化処理
+        function init() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appState = { ...appState, ...parsed };
+                } catch (e) {
+                    console.error('Failed to parse saved state', e);
+                    appState.instruments = JSON.parse(JSON.stringify(INITIAL_INSTRUMENTS));
+                }
+            } else {
+                appState.instruments = JSON.parse(JSON.stringify(INITIAL_INSTRUMENTS));
+            }
+
+            document.getElementById('reference-date').value = appState.referenceDate;
+            updateSortButtons();
+            render();
+
+            document.addEventListener('click', (e) => {
+                const container = document.getElementById('data-menu-container');
+                if (container && !container.contains(e.target)) {
+                    document.getElementById('data-menu').classList.add('hidden');
+                }
+            });
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        }
+
+        // 日数計算ユーティリティ
+        function calculateElapsedDays(lastChangedStr, refDateStr) {
+            const d1 = new Date(lastChangedStr + 'T00:00:00');
+            const d2 = new Date(refDateStr + 'T00:00:00');
+            const diffTime = d2 - d1;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            return Math.max(0, diffDays);
+        }
+
+        // HTMLエスケープ
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // メイン描画関数
+        function render() {
+            const grid = document.getElementById('instruments-grid');
+            const refDate = appState.referenceDate;
+
+            const enriched = appState.instruments.map(inst => {
+                const elapsedDays = calculateElapsedDays(inst.lastChanged, refDate);
+                const elapsedMonths = (elapsedDays / 30).toFixed(1);
+                const lifespan = inst.targetLifespan || 90;
+                const ratio = elapsedDays / lifespan;
+                return { ...inst, elapsedDays, elapsedMonths, ratio };
+            });
+
+            // ソート
+            enriched.sort((a, b) => {
+                if (appState.sortBy === 'ratio') {
+                    return b.ratio - a.ratio;
+                } else if (appState.sortBy === 'days') {
+                    return b.elapsedDays - a.elapsedDays;
+                } else {
+                    return a.id - b.id;
+                }
+            });
+
+            // ヘッダー統計更新
+            document.getElementById('stat-total').textContent = `${enriched.length}本`;
+            const overdueCount = enriched.filter(i => i.ratio >= 1.0).length;
+            document.getElementById('stat-overdue').textContent = `${overdueCount}本`;
+
+            if (enriched.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
+                        <p class="text-slate-500 text-sm mb-4">登録されているギター・ベースがありません。</p>
+                        <button onclick="openAddModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">最初の1本を追加する</button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = enriched.map(inst => {
+                const isExpanded = appState.expandedIds.includes(inst.id);
+                const pct = Math.min(100, Math.round(inst.ratio * 100));
+
+                // 白背景に映えるステータスカラーリング
+                let statusBadge = '';
+                let barColor = '';
+                let cardBorder = 'border-slate-200 shadow-sm hover:shadow-md';
+                let dayTextColor = 'text-slate-900';
+
+                if (inst.ratio >= 1.0) {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>要交換 (${Math.round(inst.ratio * 100)}%)
+                    </span>`;
+                    barColor = 'bg-gradient-to-r from-amber-500 to-rose-500';
+                    cardBorder = 'border-rose-300 shadow-sm shadow-rose-100/80 hover:shadow-md';
+                    dayTextColor = 'text-rose-600';
+                } else if (inst.ratio >= 0.75) {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>そろそろ交換
+                    </span>`;
+                    barColor = 'bg-gradient-to-r from-emerald-500 to-amber-400';
+                    dayTextColor = 'text-amber-600';
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>コンディション良好
+                    </span>`;
+                    barColor = 'bg-gradient-to-r from-blue-500 to-emerald-500';
+                }
+
+                const formattedLastDate = inst.lastChanged.replace(/-/g, '/');
+
+                return `
+                <article class="bg-white border ${cardBorder} rounded-2xl overflow-hidden transition-all duration-200 flex flex-col">
+                    <!-- カード表面：日常運用エリア -->
+                    <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                        <div>
+                            <!-- 上段：ID + 愛称 + ステータス -->
+                            <div class="flex items-start justify-between gap-3 mb-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">#${inst.id}</span>
+                                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">"${escapeHTML(inst.nickname)}"</span>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <!-- モデル名 -->
+                            <h2 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mb-4">${escapeHTML(inst.model)}</h2>
+
+                            <!-- 中段：経過日数・月数 & プログレスバー -->
+                            <div class="bg-slate-50/90 rounded-xl p-4 border border-slate-200/80 mb-4">
+                                <div class="flex items-baseline justify-between mb-2">
+                                    <div class="flex items-baseline gap-2.5">
+                                        <span class="font-mono text-3xl sm:text-4xl font-extrabold tabular-nums ${dayTextColor}">${inst.elapsedDays}<span class="text-sm font-sans font-medium text-slate-500 ml-1">日経過</span></span>
+                                        <span class="font-mono text-sm font-semibold text-slate-500 tabular-nums">(${inst.elapsedMonths}ヶ月)</span>
+                                    </div>
+                                    <div class="text-right text-[11px] text-slate-500 font-mono">
+                                        <div>交換日: <span class="text-slate-800 font-semibold">${formattedLastDate}</span></div>
+                                        <div>目安: <span class="text-slate-700">${inst.targetLifespan}日</span></div>
+                                    </div>
+                                </div>
+
+                                <!-- 寿命プログレスバー -->
+                                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden p-0.5">
+                                    <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+
+                            <!-- 現在張っている弦 -->
+                            <div class="flex items-start gap-2.5 mb-5">
+                                <div class="mt-0.5 p-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200/60 shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[11px] text-slate-400 font-medium">現在の弦</div>
+                                    <div class="text-sm font-semibold text-slate-800 whitespace-pre-line break-words">${escapeHTML(inst.currentString || '未設定')}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- アクションボタン行 -->
+                        <div class="flex items-center gap-2.5 pt-3 border-t border-slate-100">
+                            <button onclick="quickRestring(${inst.id})" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                基準日で交換完了！
+                            </button>
+                            <button onclick="openRestringModal(${inst.id})" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 transition shadow-2xs cursor-pointer" title="日付や弦の銘柄を指定して交換記録">
+                                詳細記録
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- アコーディオン開閉トリガー -->
+                    <button onclick="toggleExpand(${inst.id})" class="w-full px-5 py-2.5 bg-slate-50/80 hover:bg-slate-100/80 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                        <span class="flex items-center gap-2 font-medium">
+                            <span>弦の感想・音程・購入経緯・履歴</span>
+                            ${inst.history && inst.history.length > 0 ? `<span class="px-1.5 py-0.2 rounded bg-white text-slate-600 border border-slate-200 font-mono text-[10px]">履歴 ${inst.history.length}</span>` : ''}
+                        </span>
+                        <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+
+                    <!-- カード裏面（折りたたみ詳細・編集・履歴エリア） -->
+                    ${isExpanded ? `
+                    <div class="p-5 bg-slate-50 border-t border-slate-200 space-y-4 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-1">音程・オクターブチューニング</label>
+                                <input type="text" value="${escapeHTML(inst.intonation)}" onchange="updateField(${inst.id}, 'intonation', this.value)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-1">交換目安スパン（日数）</label>
+                                <input type="number" value="${inst.targetLifespan}" min="1" max="1000" onchange="updateField(${inst.id}, 'targetLifespan', parseInt(this.value) || 90)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 font-mono focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">張っている弦の銘柄・ゲージ（編集可）</label>
+                            <textarea rows="2" onchange="updateField(${inst.id}, 'currentString', this.value)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">${escapeHTML(inst.currentString)}</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">弦の感想・サウンドインプレッション</label>
+                            <textarea rows="2" onchange="updateField(${inst.id}, 'impression', this.value)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">${escapeHTML(inst.impression)}</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">購入経緯・改造点メモ</label>
+                            <textarea rows="3" onchange="updateField(${inst.id}, 'acquisition', this.value)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 leading-relaxed focus:outline-none focus:border-blue-500">${escapeHTML(inst.acquisition)}</textarea>
+                        </div>
+
+                        <!-- 過去の弦交換履歴タイムライン -->
+                        <div class="pt-3 border-t border-slate-200">
+                            <div class="text-[11px] font-bold text-slate-600 mb-2 flex items-center justify-between">
+                                <span>過去の弦交換アーカイブ</span>
+                                <span class="text-slate-400 font-normal">交換ボタンを押すと自動記録されます</span>
+                            </div>
+                            ${inst.history && inst.history.length > 0 ? `
+                                <div class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                                    ${inst.history.map(h => `
+                                        <div class="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col gap-1 shadow-2xs">
+                                            <div class="flex items-center justify-between text-[11px]">
+                                                <span class="font-mono text-slate-600">${h.fromDate.replace(/-/g, '/')} 〜 ${h.toDate.replace(/-/g, '/')}</span>
+                                                <span class="font-mono font-semibold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-100">${h.durationDays}日間使用</span>
+                                            </div>
+                                            <div class="text-slate-800 font-semibold">${escapeHTML(h.string)}</div>
+                                            ${h.impression ? `<div class="text-slate-500 text-[11px]">感想: ${escapeHTML(h.impression)}</div>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <p class="text-[11px] text-slate-400 italic">まだアーカイブされた交換履歴はありません。</p>
+                            `}
+                        </div>
+
+                        <!-- 個体削除ボタン -->
+                        <div class="pt-2 flex justify-end">
+                            <button onclick="confirmDeleteInstrument(${inst.id})" class="text-[11px] text-rose-500 hover:text-rose-700 underline underline-offset-2 cursor-pointer">
+                                この機材を削除する
+                            </button>
+                        </div>
+                    </div>
+                    ` : ''}
+                </article>
+                `;
+            }).join('');
+        }
+
+        // アコーディオン開閉
+        function toggleExpand(id) {
+            const idx = appState.expandedIds.indexOf(id);
+            if (idx > -1) {
+                appState.expandedIds.splice(idx, 1);
+            } else {
+                appState.expandedIds.push(id);
+            }
+            saveState();
+            render();
+        }
+
+        // フィールド即時更新
+        function updateField(id, field, value) {
+            const inst = appState.instruments.find(i => i.id === id);
+            if (!inst) return;
+            inst[field] = value;
+            saveState();
+            render();
+            showToast('変更を保存しました');
+        }
+
+        // 1クリック即座交換（基準日で更新＆履歴アーカイブ）
+        function quickRestring(id) {
+            const inst = appState.instruments.find(i => i.id === id);
+            if (!inst) return;
+
+            const newDate = appState.referenceDate;
+            const durationDays = calculateElapsedDays(inst.lastChanged, newDate);
+
+            if (!inst.history) inst.history = [];
+            inst.history.unshift({
+                fromDate: inst.lastChanged,
+                toDate: newDate,
+                durationDays: durationDays,
+                string: inst.currentString,
+                impression: inst.impression
+            });
+
+            inst.lastChanged = newDate;
+            saveState();
+            render();
+            showToast(`「${inst.nickname}」の弦交換を記録しました（${durationDays}日使用）`);
+        }
+
+        // 詳細弦交換モーダル
+        function openRestringModal(id) {
+            const inst = appState.instruments.find(i => i.id === id);
+            if (!inst) return;
+            activeRestringId = id;
+
+            document.getElementById('restring-guitar-name').textContent = `#${inst.id} "${inst.nickname}" (${inst.model})`;
+            document.getElementById('restring-date').value = appState.referenceDate;
+            document.getElementById('restring-string').value = inst.currentString.replace(/\n/g, ' ');
+            document.getElementById('restring-note').value = '';
+            document.getElementById('restring-modal').classList.remove('hidden');
+        }
+
+        function closeRestringModal() {
+            document.getElementById('restring-modal').classList.add('hidden');
+            activeRestringId = null;
+        }
+
+        function confirmRestring() {
+            if (!activeRestringId) return;
+            const inst = appState.instruments.find(i => i.id === activeRestringId);
+            if (!inst) return;
+
+            const newDate = document.getElementById('restring-date').value || appState.referenceDate;
+            const newString = document.getElementById('restring-string').value.trim() || inst.currentString;
+            const newNote = document.getElementById('restring-note').value.trim();
+            const durationDays = calculateElapsedDays(inst.lastChanged, newDate);
+
+            if (!inst.history) inst.history = [];
+            inst.history.unshift({
+                fromDate: inst.lastChanged,
+                toDate: newDate,
+                durationDays: durationDays,
+                string: inst.currentString,
+                impression: inst.impression
+            });
+
+            inst.lastChanged = newDate;
+            inst.currentString = newString;
+            if (newNote) {
+                inst.impression = newNote;
+            }
+
+            saveState();
+            closeRestringModal();
+            render();
+            showToast(`「${inst.nickname}」の新しい弦を記録しました！`);
+        }
+
+        // ソート切り替え
+        function setSort(type) {
+            appState.sortBy = type;
+            saveState();
+            updateSortButtons();
+            render();
+        }
+
+        function updateSortButtons() {
+            document.querySelectorAll('.sort-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white', 'shadow-xs');
+                btn.classList.add('text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-50');
+            });
+            const activeBtn = document.getElementById(`sort-${appState.sortBy}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-50');
+                activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-xs');
+            }
+        }
+
+        // 基準日更新
+        function updateReferenceDate(val) {
+            if (!val) return;
+            appState.referenceDate = val;
+            saveState();
+            render();
+        }
+
+        function setTodayAsReference() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            const todayStr = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('reference-date').value = todayStr;
+            updateReferenceDate(todayStr);
+            showToast(`基準日を今日（${todayStr}）に設定しました`);
+        }
+
+        // 新規追加モーダル
+        function openAddModal() {
+            document.getElementById('add-nickname').value = '';
+            document.getElementById('add-model').value = '';
+            document.getElementById('add-date').value = appState.referenceDate;
+            document.getElementById('add-lifespan').value = 90;
+            document.getElementById('add-string').value = '';
+            document.getElementById('add-notes').value = '';
+            document.getElementById('add-modal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+        }
+
+        function addNewInstrument() {
+            const nickname = document.getElementById('add-nickname').value.trim();
+            const model = document.getElementById('add-model').value.trim();
+            if (!nickname || !model) {
+                showToast('愛称とモデル名を入力してください', true);
+                return;
+            }
+
+            const maxId = appState.instruments.reduce((max, i) => Math.max(max, i.id), 0);
+            const newInst = {
+                id: maxId + 1,
+                nickname: nickname,
+                model: model,
+                lastChanged: document.getElementById('add-date').value || appState.referenceDate,
+                targetLifespan: parseInt(document.getElementById('add-lifespan').value) || 90,
+                currentString: document.getElementById('add-string').value.trim() || '未設定',
+                impression: '',
+                intonation: '◎ ちゃんと合う',
+                acquisition: document.getElementById('add-notes').value.trim(),
+                history: []
+            };
+
+            appState.instruments.push(newInst);
+            saveState();
+            closeAddModal();
+            render();
+            showToast(`「${nickname}」を追加しました`);
+        }
+
+        // 削除確認
+        function confirmDeleteInstrument(id) {
+            const inst = appState.instruments.find(i => i.id === id);
+            if (!inst) return;
+            showConfirmModal(
+                '機材の削除',
+                `「${inst.nickname} (${inst.model})」をリストから削除しますか？この操作は取り消せません。`,
+                () => {
+                    appState.instruments = appState.instruments.filter(i => i.id !== id);
+                    saveState();
+                    render();
+                    showToast(`「${inst.nickname}」を削除しました`);
+                }
+            );
+        }
+
+        // データメニュー & JSONバックアップ
+        function toggleDataMenu() {
+            document.getElementById('data-menu').classList.toggle('hidden');
+        }
+
+        function exportJSON() {
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `string-manager-backup-${appState.referenceDate}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            document.getElementById('data-menu').classList.add('hidden');
+            showToast('JSONバックアップをダウンロードしました');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && Array.isArray(imported.instruments)) {
+                        appState = { ...appState, ...imported };
+                        document.getElementById('reference-date').value = appState.referenceDate;
+                        saveState();
+                        render();
+                        showToast('バックアップデータを復元しました');
+                    } else {
+                        showToast('無効なJSONファイル形式です', true);
+                    }
+                } catch (err) {
+                    showToast('ファイルの読み込みに失敗しました', true);
+                }
+                event.target.value = '';
+                document.getElementById('data-menu').classList.add('hidden');
+            };
+            reader.readAsText(file);
+        }
+
+        function confirmResetData() {
+            document.getElementById('data-menu').classList.add('hidden');
+            showConfirmModal(
+                '初期データへリセット',
+                '現在の変更を破棄し、スプレッドシートの4本の初期データ状態に戻しますか？',
+                () => {
+                    appState.instruments = JSON.parse(JSON.stringify(INITIAL_INSTRUMENTS));
+                    appState.referenceDate = DEFAULT_REFERENCE_DATE;
+                    appState.expandedIds = [];
+                    document.getElementById('reference-date').value = DEFAULT_REFERENCE_DATE;
+                    saveState();
+                    render();
+                    showToast('初期データにリセットしました');
+                }
+            );
+        }
+
+        // カスタム確認モーダル制御
+        let confirmCallback = null;
+        function showConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-exec-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        // トースト通知
+        function showToast(message, isError = false) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast-enter px-4 py-3 rounded-xl text-xs font-semibold shadow-lg border flex items-center gap-2 ${
+                isError 
+                ? 'bg-rose-50 border-rose-200 text-rose-800' 
+                : 'bg-white border-slate-200 text-slate-800'
+            }`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full ${isError ? 'bg-rose-500' : 'bg-blue-600'}"></span>
+                <span>${escapeHTML(message)}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.2s ease';
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        // 起動
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
